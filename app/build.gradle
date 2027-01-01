@@ -1,0 +1,14 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.kd.host'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.kd.host'
+        minSdk 26
+        // 28: downloaded Java runtimes can only be executed at this target level
+        targetSdk 28
+        versionCode 1
+        versionName '0.1'
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
