@@ -1,0 +1,104 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KD Host</title>
+<style>
+body{margin:0;background:#101314;color:#eceFee;font:16px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:24px 20px 60px}
+h1{font-size:28px;margin:8px 0 2px}h2{font-size:13px;color:#8b9593;margin:28px 0 4px;font-weight:600}
+.m{color:#8b9593;font-size:14px}
+.row{display:block;width:100%;text-align:left;padding:14px 0;border:0;border-bottom:1px solid #222829;background:none;color:inherit;font:inherit;cursor:pointer}
+button.a{background:none;border:0;color:#4ade9a;font:600 16px system-ui;padding:10px 18px 10px 0;cursor:pointer}
+button.d{color:#ff6b6b}
+input,select,textarea{width:100%;box-sizing:border-box;background:none;border:0;border-bottom:1px solid #3a4344;color:inherit;font:inherit;padding:10px 0}
+select option{background:#101314}
+input[type=checkbox]{width:auto;margin-right:8px}
+textarea{min-height:60vh;font:13px/1.5 monospace}
+pre{height:45vh;overflow:auto;font:12px/1.5 monospace;white-space:pre-wrap;border-bottom:1px solid #222829;margin:0}
+a{color:#4ade9a}
+#msg{position:fixed;bottom:0;left:0;right:0;padding:12px 20px;background:#1b2122;display:none}
+</style></head><body><main id="app"></main><div id="msg"></div>
+<script>
+const app=document.getElementById('app');let timer,view=0;
+function el(tag,props,...kids){const e=document.createElement(tag);Object.assign(e,props||{});e.append(...kids);return e}
+function say(t){const m=document.getElementById('msg');m.textContent=t;m.style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>m.style.display='none',4000)}
+async function call(action,params,body){
+  const r=await fetch('/api/'+action+(params?'?'+new URLSearchParams(params):''),body===undefined?{}:{method:'POST',headers:{'X-KD':'1'},body:body instanceof Blob?body:JSON.stringify(body)});
+  const j=await r.json();if(!r.ok){if(r.status==401&&action!='login')auth();throw Error(j.error)}return j}
+const run=f=>async()=>{try{await f()}catch(e){say(e.message)}};
+function page(title,sub,back){view++;clearInterval(timer);app.replaceChildren();if(back)add(btn('← ফিরে যান',back));add(el('h1',{textContent:title}),el('div',{className:'m',textContent:sub||''}))}
+const add=(...n)=>app.append(...n);
+const btn=(label,f,cls)=>el('button',{className:'a '+(cls||''),textContent:label,onclick:run(f)});
+const row=(title,sub,f)=>el('button',{className:'row',onclick:run(f)},el('div',{textContent:title}),el('div',{className:'m',textContent:sub||''}));
+const field=(ph,type)=>el('input',{placeholder:ph,type:type||'text'});
+
+async function auth(){
+  page('KD Host','ফ্রি Minecraft হোস্টিং');
+  const {first}=await call('first'),n=field('ইউজার নাম'),p=field('পাসওয়ার্ড (কমপক্ষে ৮)','password'),c=field('Setup code');
+  add(n,p);if(first)add(c);
+  const go=a=>async()=>{await call(a,null,{name:n.value,password:p.value,code:c.value});await home()};
+  if(!first)add(btn('লগইন',go('login')));add(btn('অ্যাকাউন্ট খুলুন',go('register')));
+}
+async function home(){
+  const me=await call('me'),list=await call('servers');
+  page('KD Host',me.name+(me.admin?' (admin)':''));
+  for(const s of list)add(row(s.name,`${s.software} ${s.version} · ${s.running?'চালু':'বন্ধ'}${me.admin?' · '+s.owner:''}`,()=>server(s)));
+  if(!list.length)add(el('p',{className:'m',textContent:'এখনো কোনো সার্ভার নেই।'}));
+  add(btn('+ নতুন সার্ভার',create),btn('লগআউট',async()=>{await call('logout',null,{});await auth()}));
+}
+async function create(){
+  page('নতুন সার্ভার','',home);
+  const name=field('সার্ভারের নাম'),sw=el('select'),ver=el('select'),eula=el('input',{type:'checkbox'});
+  for(const s of ['paper','purpur','folia','vanilla','fabric','velocity'])sw.add(new Option(s));
+  const fill=run(async()=>{const k=sw.value;ver.replaceChildren(new Option('লোড হচ্ছে…',''));const v=await call('versions',{software:k});if(sw.value==k)ver.replaceChildren(...v.map(x=>new Option(x)))});
+  sw.onchange=fill;
+  add(name,sw,ver,el('p',{},eula,'আমি ',el('a',{href:'https://aka.ms/MinecraftEULA',target:'_blank',textContent:'Minecraft EULA'}),' মানছি'));
+  const b=btn('বানান',async()=>{b.disabled=true;say('ডাউনলোড হচ্ছে…');try{const s=await call('create',null,{name:name.value,software:sw.value,version:ver.value,eula:eula.checked});await server(s)}finally{b.disabled=false}});
+  add(b);fill();
+}
+async function server(s){
+  page(s.name,`${s.software} ${s.version} · port ${s.port}`,home);
+  const id=s.id,act=(a,extra)=>call(a,null,{id,...extra}),state=el('div',{className:'m'}),log=el('pre'),cmd=field('কমান্ড লিখে Enter');
+  add(state);for(const [label,a] of [['Start','start'],['Stop','stop'],['Restart','restart'],['Kill','kill']])add(btn(label,()=>act(a),a=='kill'?'d':''));
+  add(log,cmd);
+  cmd.onkeydown=e=>{if(e.key=='Enter')run(async()=>{await act('command',{command:cmd.value});cmd.value=''})()};
+  if(s.software!='vanilla')add(row(s.software=='fabric'?'মড ইনস্টল':'প্লাগইন ইনস্টল','Modrinth থেকে',()=>addons(s)));
+  add(row('ফাইল','দেখা, এডিট, আপলোড',()=>files(s,'')),row('ব্যাকআপ','বানান বা ফিরিয়ে আনুন',()=>backups(s)),row('শিডিউল','নির্দিষ্ট সময় পরপর কাজ',()=>schedule(s)));
+  add(btn('সার্ভার মুছুন',async()=>{if(confirm('সব মুছে যাবে। নিশ্চিত?')){await act('delete');await home()}},'d'));
+  const mine=view;let seen=-1;
+  const poll=run(async()=>{const c=await call('console',{id});if(mine!=view)return;state.textContent=c.running?'চালু':'বন্ধ';if(c.count!=seen){seen=c.count;log.textContent=c.lines.join('\n');log.scrollTop=log.scrollHeight}});
+  timer=setInterval(poll,2000);poll();
+}
+async function addons(s){
+  page(s.software=='fabric'?'মড':'প্লাগইন',s.version,()=>server(s));
+  const q=field('নাম লিখে Enter'),list=el('div');add(q,list);
+  const find=run(async()=>{const hits=await call('search',{id:s.id,q:q.value});list.replaceChildren(...hits.map(h=>row(h.title,h.about,async()=>{if(!confirm(h.title+' ইনস্টল করবেন?'))return;say('ইনস্টল হচ্ছে…');const r=await call('install',null,{id:s.id,project:h.id});say(r.files+'টি ফাইল ইনস্টল হয়েছে। Restart দিন।')})))});
+  q.onkeydown=e=>{if(e.key=='Enter')find()};find();
+}
+async function files(s,path){
+  const list=await call('files',{id:s.id,path});
+  page('ফাইল','/'+path,()=>path?files(s,path.split('/').slice(0,-1).join('/')):server(s));
+  for(const f of list){const p=path?path+'/'+f.name:f.name;
+    add(row(f.name,f.dir?'ফোল্ডার':Math.ceil(f.size/1024)+' KB',()=>f.dir?files(s,p):edit(s,path,p)),
+        btn('মুছুন',async()=>{if(confirm(f.name+' মুছবেন?')){await call('remove',null,{id:s.id,path:p});await files(s,path)}},'d'))}
+  const up=field('','file');up.onchange=run(async()=>{const f=up.files[0];say('আপলোড হচ্ছে…');await call('upload',{id:s.id,path,name:f.name},f);await files(s,path)});
+  add(el('h2',{textContent:'ফাইল আপলোড'}),up);
+}
+async function edit(s,dir,path){
+  const {text}=await call('read',{id:s.id,path});
+  page(path,'',()=>files(s,dir));const t=el('textarea',{value:text});
+  add(t,btn('সেভ',async()=>{await call('write',null,{id:s.id,path,text:t.value});say('সেভ হয়েছে')}));
+}
+async function backups(s){
+  const list=await call('backups',{id:s.id});
+  page('ব্যাকআপ','সর্বোচ্চ ৩টা থাকে',()=>server(s));
+  add(btn('এখনই ব্যাকআপ',async()=>{say('ব্যাকআপ হচ্ছে…');await call('backup',null,{id:s.id});await backups(s)}));
+  for(const name of list)add(row(name,'ফিরিয়ে আনতে চাপুন',async()=>{if(confirm('এখনকার ফাইল বদলে যাবে। নিশ্চিত?')){await call('restore',null,{id:s.id,name});say('ফিরিয়ে আনা হয়েছে')}}));
+}
+async function schedule(s){
+  const c=await call('console',{id:s.id}),now=c.schedule||{};
+  page('শিডিউল','সার্ভার চালু থাকলে কাজ করে',()=>server(s));
+  const task=el('select');for(const [v,l] of [['','বন্ধ'],['restart','Restart'],['backup','ব্যাকআপ'],['command','কমান্ড']])task.add(new Option(l,v));
+  const hours=field('কত ঘণ্টা পরপর (১–১৬৮)','number'),cmd=field('কমান্ড (যেমন say hello)');
+  task.value=now.task||'';hours.value=now.hours||'';cmd.value=now.command||'';
+  add(task,hours,cmd,btn('সেভ',async()=>{await call('schedule',null,{id:s.id,task:task.value,hours:hours.value,command:cmd.value});say('সেভ হয়েছে')}));
+}
+run(async()=>{try{await home()}catch(e){await auth()}})();
+</script></body></html>
