@@ -1,4 +1,4 @@
-<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KD Host</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KD Host</title>
 <style>
 body{margin:0;background:#101314;color:#eceFee;font:16px/1.5 system-ui,sans-serif}
 main{max-width:720px;margin:auto;padding:24px 20px 60px}
@@ -45,90 +45,90 @@ async function call(action,params,body){
   const r=await fetch('/api/'+action+(params?'?'+new URLSearchParams(params):''),body===undefined?{}:{method:'POST',headers:{'X-KD':'1'},body:body instanceof Blob?body:JSON.stringify(body)});
   const j=await r.json();if(!r.ok){if(r.status==401&&action!='login')auth();throw Error(j.error)}return j}
 const run=f=>async()=>{try{await f()}catch(e){say(e.message)}};
-function page(title,sub,back){view++;clearInterval(timer);app.replaceChildren();if(back)add(btn('← ফিরে যান',back));add(el('h1',{textContent:title}),el('div',{className:'m',textContent:sub||''}))}
+function page(title,sub,back){view++;clearInterval(timer);app.replaceChildren();if(back)add(btn('← Back',back));add(el('h1',{textContent:title}),el('div',{className:'m',textContent:sub||''}))}
 const add=(...n)=>app.append(...n);
 const btn=(label,f,cls)=>el('button',{className:'a '+(cls||''),textContent:label,onclick:run(f)});
 const row=(title,sub,f)=>el('button',{className:'row',onclick:run(f)},el('div',{textContent:title}),el('div',{className:'m',textContent:sub||''}));
 const field=(ph,type)=>el('input',{placeholder:ph,type:type||'text'});
 
 async function auth(){
-  page('KD Host','ফ্রি Minecraft হোস্টিং');
-  const {first}=await call('first'),n=field('ইউজার নাম'),p=field('পাসওয়ার্ড (কমপক্ষে ৮)','password'),c=field('Setup code');
+  page('KD Host','Free Minecraft hosting');
+  const {first}=await call('first'),n=field('User name'),p=field('Password (8 or more)','password'),c=field('Setup code');
   add(n,p);if(first)add(c);
   const go=a=>async()=>{await call(a,null,{name:n.value,password:p.value,code:c.value});await home()};
-  if(!first)add(btn('লগইন',go('login'),'main'));add(btn('অ্যাকাউন্ট খুলুন',go('register'),first?'main':''));
+  if(!first)add(btn('Log in',go('login'),'main'));add(btn('Create account',go('register'),first?'main':''));
 }
 async function home(){
   const me=await call('me'),list=await call('servers');
   page('KD Host',me.name+(me.admin?' (admin)':''));
-  for(const s of list)add(row(s.name,`${s.software} ${s.version} · ${s.running?'চালু':'বন্ধ'}${me.admin?' · '+s.owner:''}`,()=>server(s)));
-  if(!list.length)add(el('p',{className:'m',textContent:'এখনো কোনো সার্ভার নেই।'}));
-  if(me.name=='phone')add(row('অনলাইন অ্যাকাউন্ট','অ্যাডমিনের দেওয়া সার্ভার নামান',online));
-  add(btn('+ নতুন সার্ভার',create,'main'),btn('লগআউট',async()=>{await call('logout',null,{});await auth()}));
+  for(const s of list)add(row(s.name,`${s.software} ${s.version} · ${s.running?'Running':'Off'}${me.admin?' · '+s.owner:''}`,()=>server(s)));
+  if(!list.length)add(el('p',{className:'m',textContent:'No servers yet.'}));
+  if(me.name=='phone')add(row('Online account','Get the servers the admin gave you',online));
+  add(btn('+ New server',create,'main'),btn('Log out',async()=>{await call('logout',null,{});await auth()}));
 }
 async function online(){
   const st=await call('online');
-  page('অনলাইন অ্যাকাউন্ট',st.name?`${st.name} · ${st.message}`:'অ্যাডমিন যে নাম দিয়েছেন সেটা দিন',home);
-  const u=field('ওয়েবসাইটের ঠিকানা (https://…)'),n=field('ইউজার নাম'),p=field('পাসওয়ার্ড','password');u.value=st.url||'';
-  add(u,n,p,btn('যুক্ত করুন',async()=>{await call('online',null,{url:u.value,name:n.value,password:p.value});say('যুক্ত হয়েছে');await online()},'main'));
-  if(st.name)add(btn('বিচ্ছিন্ন করুন',async()=>{await call('online',null,{url:''});await online()},'d'));
+  page('Online account',st.name?`${st.name} · ${st.message}`:'Enter the name the admin gave you',home);
+  const u=field('Website address (https://…)'),n=field('User name'),p=field('Password','password');u.value=st.url||'';
+  add(u,n,p,btn('Connect',async()=>{await call('online',null,{url:u.value,name:n.value,password:p.value});say('Connected');await online()},'main'));
+  if(st.name)add(btn('Disconnect',async()=>{await call('online',null,{url:''});await online()},'d'));
 }
 async function create(){
-  page('নতুন সার্ভার','',home);
-  const name=field('সার্ভারের নাম'),sw=el('select'),ver=el('select'),eula=el('input',{type:'checkbox'});
+  page('New server','',home);
+  const name=field('Server name'),sw=el('select'),ver=el('select'),eula=el('input',{type:'checkbox'});
   for(const s of ['paper','purpur','folia','vanilla','fabric','velocity'])sw.add(new Option(s));
-  const fill=run(async()=>{const k=sw.value;ver.replaceChildren(new Option('লোড হচ্ছে…',''));const v=await call('versions',{software:k});if(sw.value==k)ver.replaceChildren(...v.map(x=>new Option(x)))});
+  const fill=run(async()=>{const k=sw.value;ver.replaceChildren(new Option('Loading…',''));const v=await call('versions',{software:k});if(sw.value==k)ver.replaceChildren(...v.map(x=>new Option(x)))});
   sw.onchange=fill;
-  add(name,sw,ver,el('p',{},eula,'আমি ',el('a',{href:'https://aka.ms/MinecraftEULA',target:'_blank',textContent:'Minecraft EULA'}),' মানছি'));
-  const b=btn('বানান',async()=>{b.disabled=true;say('ডাউনলোড হচ্ছে…');try{const s=await call('create',null,{name:name.value,software:sw.value,version:ver.value,eula:eula.checked});await server(s)}finally{b.disabled=false}},'main');
+  add(name,sw,ver,el('p',{},eula,'I accept the ',el('a',{href:'https://aka.ms/MinecraftEULA',target:'_blank',textContent:'Minecraft EULA'}),''));
+  const b=btn('Create',async()=>{b.disabled=true;say('Downloading…');try{const s=await call('create',null,{name:name.value,software:sw.value,version:ver.value,eula:eula.checked});await server(s)}finally{b.disabled=false}},'main');
   add(b);fill();
 }
 async function server(s){
   page(s.name,`${s.software} ${s.version} · port ${s.port}`,home);
-  const id=s.id,act=(a,extra)=>call(a,null,{id,...extra}),state=el('div',{className:'m'}),log=el('pre'),cmd=field('কমান্ড লিখে Enter');
+  const id=s.id,act=(a,extra)=>call(a,null,{id,...extra}),state=el('div',{className:'m'}),log=el('pre'),cmd=field('Type a command, press Enter');
   add(state);for(const [label,a] of [['Start','start'],['Stop','stop'],['Restart','restart'],['Kill','kill']])add(btn(label,()=>act(a),a=='kill'?'d':''));
   add(log,cmd);
   cmd.onkeydown=e=>{if(e.key=='Enter')run(async()=>{await act('command',{command:cmd.value});cmd.value=''})()};
-  if(s.software!='vanilla')add(row(s.software=='fabric'?'মড ইনস্টল':'প্লাগইন ইনস্টল','Modrinth থেকে',()=>addons(s)));
-  add(row('ফাইল','দেখা, এডিট, আপলোড',()=>files(s,'')),row('ব্যাকআপ','বানান বা ফিরিয়ে আনুন',()=>backups(s)),row('শিডিউল','নির্দিষ্ট সময় পরপর কাজ',()=>schedule(s)));
-  add(btn('সার্ভার মুছুন',async()=>{if(confirm('সব মুছে যাবে। নিশ্চিত?')){await act('delete');await home()}},'d'));
+  if(s.software!='vanilla')add(row(s.software=='fabric'?'Install mod':'Install plugin','From Modrinth',()=>addons(s)));
+  add(row('Files','View, edit, upload',()=>files(s,'')),row('Backups','Create or restore',()=>backups(s)),row('Schedule','Run a task on a timer',()=>schedule(s)));
+  add(btn('Delete server',async()=>{if(confirm('Everything will be deleted. Sure?')){await act('delete');await home()}},'d'));
   const mine=view;let seen=-1;
-  const poll=run(async()=>{const c=await call('console',{id});if(mine!=view)return;state.textContent=c.running?'চালু':'বন্ধ';if(c.count!=seen){seen=c.count;log.textContent=c.lines.join('\n');log.scrollTop=log.scrollHeight}});
+  const poll=run(async()=>{const c=await call('console',{id});if(mine!=view)return;state.textContent=c.running?'Running':'Off';if(c.count!=seen){seen=c.count;log.textContent=c.lines.join('\n');log.scrollTop=log.scrollHeight}});
   timer=setInterval(poll,2000);poll();
 }
 async function addons(s){
-  page(s.software=='fabric'?'মড':'প্লাগইন',s.version,()=>server(s));
-  const q=field('নাম লিখে Enter'),list=el('div');add(q,list);
-  const find=run(async()=>{const hits=await call('search',{id:s.id,q:q.value});list.replaceChildren(...hits.map(h=>row(h.title,h.about,async()=>{if(!confirm(h.title+' ইনস্টল করবেন?'))return;say('ইনস্টল হচ্ছে…');const r=await call('install',null,{id:s.id,project:h.id});say(r.files+'টি ফাইল ইনস্টল হয়েছে। Restart দিন।')})))});
+  page(s.software=='fabric'?'Mods':'Plugins',s.version,()=>server(s));
+  const q=field('Type a name, press Enter'),list=el('div');add(q,list);
+  const find=run(async()=>{const hits=await call('search',{id:s.id,q:q.value});list.replaceChildren(...hits.map(h=>row(h.title,h.about,async()=>{if(!confirm(h.title+' : install?'))return;say('Installing…');const r=await call('install',null,{id:s.id,project:h.id});say(r.files+' file(s) installed. Press Restart.')})))});
   q.onkeydown=e=>{if(e.key=='Enter')find()};find();
 }
 async function files(s,path){
   const list=await call('files',{id:s.id,path});
-  page('ফাইল','/'+path,()=>path?files(s,path.split('/').slice(0,-1).join('/')):server(s));
+  page('Files','/'+path,()=>path?files(s,path.split('/').slice(0,-1).join('/')):server(s));
   for(const f of list){const p=path?path+'/'+f.name:f.name;
-    add(row(f.name,f.dir?'ফোল্ডার':Math.ceil(f.size/1024)+' KB',()=>f.dir?files(s,p):edit(s,path,p)),
-        btn('মুছুন',async()=>{if(confirm(f.name+' মুছবেন?')){await call('remove',null,{id:s.id,path:p});await files(s,path)}},'d'))}
-  const up=field('','file');up.onchange=run(async()=>{const f=up.files[0];say('আপলোড হচ্ছে…');await call('upload',{id:s.id,path,name:f.name},f);await files(s,path)});
-  add(el('h2',{textContent:'ফাইল আপলোড'}),up);
+    add(row(f.name,f.dir?'Folder':Math.ceil(f.size/1024)+' KB',()=>f.dir?files(s,p):edit(s,path,p)),
+        btn('Delete',async()=>{if(confirm(f.name+': delete?')){await call('remove',null,{id:s.id,path:p});await files(s,path)}},'d'))}
+  const up=field('','file');up.onchange=run(async()=>{const f=up.files[0];say('Uploading…');await call('upload',{id:s.id,path,name:f.name},f);await files(s,path)});
+  add(el('h2',{textContent:'Upload a file'}),up);
 }
 async function edit(s,dir,path){
   const {text}=await call('read',{id:s.id,path});
   page(path,'',()=>files(s,dir));const t=el('textarea',{value:text});
-  add(t,btn('সেভ',async()=>{await call('write',null,{id:s.id,path,text:t.value});say('সেভ হয়েছে')}));
+  add(t,btn('Save',async()=>{await call('write',null,{id:s.id,path,text:t.value});say('Saved')}));
 }
 async function backups(s){
   const list=await call('backups',{id:s.id});
-  page('ব্যাকআপ','সর্বোচ্চ ৩টা থাকে',()=>server(s));
-  add(btn('এখনই ব্যাকআপ',async()=>{say('ব্যাকআপ হচ্ছে…');await call('backup',null,{id:s.id});await backups(s)}));
-  for(const name of list)add(row(name,'ফিরিয়ে আনতে চাপুন',async()=>{if(confirm('এখনকার ফাইল বদলে যাবে। নিশ্চিত?')){await call('restore',null,{id:s.id,name});say('ফিরিয়ে আনা হয়েছে')}}));
+  page('Backups','The last 3 are kept',()=>server(s));
+  add(btn('Back up now',async()=>{say('Backing up…');await call('backup',null,{id:s.id});await backups(s)}));
+  for(const name of list)add(row(name,'Tap to restore',async()=>{if(confirm('Current files will be replaced. Sure?')){await call('restore',null,{id:s.id,name});say('Restored')}}));
 }
 async function schedule(s){
   const c=await call('console',{id:s.id}),now=c.schedule||{};
-  page('শিডিউল','সার্ভার চালু থাকলে কাজ করে',()=>server(s));
-  const task=el('select');for(const [v,l] of [['','বন্ধ'],['restart','Restart'],['backup','ব্যাকআপ'],['command','কমান্ড']])task.add(new Option(l,v));
-  const hours=field('কত ঘণ্টা পরপর (১–১৬৮)','number'),cmd=field('কমান্ড (যেমন say hello)');
+  page('Schedule','Works while the server runs',()=>server(s));
+  const task=el('select');for(const [v,l] of [['','Off'],['restart','Restart'],['backup','Backups'],['command','Command']])task.add(new Option(l,v));
+  const hours=field('Every how many hours (1-168)','number'),cmd=field('Command (e.g. say hello)');
   task.value=now.task||'';hours.value=now.hours||'';cmd.value=now.command||'';
-  add(task,hours,cmd,btn('সেভ',async()=>{await call('schedule',null,{id:s.id,task:task.value,hours:hours.value,command:cmd.value});say('সেভ হয়েছে')}));
+  add(task,hours,cmd,btn('Save',async()=>{await call('schedule',null,{id:s.id,task:task.value,hours:hours.value,command:cmd.value});say('Saved')}));
 }
 run(async()=>{try{await home()}catch(e){await auth()}})();
 </script></body></html>

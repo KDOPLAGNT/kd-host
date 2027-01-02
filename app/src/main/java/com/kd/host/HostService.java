@@ -10,7 +10,7 @@ import java.util.UUID;
 public class HostService extends Service {
     static final int PORT = 8127;
     static final String TOKEN = UUID.randomUUID().toString() + UUID.randomUUID();
-    static volatile String status = "প্রস্তুত হচ্ছে…";
+    static volatile String status = "Preparing…";
     static volatile boolean ready;
 
     private java.lang.Process panel;
@@ -24,7 +24,7 @@ public class HostService extends Service {
         NotificationChannel channel = new NotificationChannel("host", "KD Host", NotificationManager.IMPORTANCE_LOW);
         getSystemService(NotificationManager.class).createNotificationChannel(channel);
         startForeground(1, new Notification.Builder(this, "host")
-                .setSmallIcon(R.drawable.icon).setContentTitle("KD Host চালু আছে")
+                .setSmallIcon(R.drawable.icon).setContentTitle("KD Host is running")
                 .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
                         PendingIntent.FLAG_IMMUTABLE)).build());
         wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kdhost:server");
@@ -58,10 +58,10 @@ public class HostService extends Service {
             b.environment().put("PORT", Integer.toString(PORT));
             panel = b.start();
             Thread.sleep(2500);
-            if (!panel.isAlive()) throw new IOException("প্যানেল চালু হয়নি");
+            if (!panel.isAlive()) throw new IOException("The panel did not start");
             ready = true;
         } catch (Exception e) {
-            status = "সমস্যা: " + e.getMessage();
+            status = "Problem: " + e.getMessage();
         }
     }
 
@@ -69,7 +69,7 @@ public class HostService extends Service {
         File usr = new File(getFilesDir(), "usr");
         File done = new File(getFilesDir(), "runtime-" + getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime);
         if (done.exists()) return usr;
-        status = "প্রথমবার সেটআপ হচ্ছে… প্রায় এক মিনিট";
+        status = "First-time setup… about a minute";
         File archive = new File(getCacheDir(), "runtime.tgz");
         try (InputStream in = getAssets().open("runtime.bin"); OutputStream out = new FileOutputStream(archive)) {
             copy(in, out);
@@ -82,7 +82,7 @@ public class HostService extends Service {
     }
 
     private static void run(String... command) throws Exception {
-        if (new ProcessBuilder(command).inheritIO().start().waitFor() != 0) throw new IOException("ফাইল খোলা যায়নি, জায়গা দেখুন");
+        if (new ProcessBuilder(command).inheritIO().start().waitFor() != 0) throw new IOException("Could not unpack. Check free space.");
     }
 
     private static String findJava(File usr) throws IOException {
@@ -90,7 +90,7 @@ public class HostService extends Service {
         if (all != null)
             for (File f : all)
                 if (new File(f, "bin/java").exists()) return new File(f, "bin/java").getPath();
-        throw new IOException("Java পাওয়া যায়নি");
+        throw new IOException("Java not found");
     }
 
     private static void copy(InputStream in, OutputStream out) throws IOException {

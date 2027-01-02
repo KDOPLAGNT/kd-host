@@ -7,8 +7,8 @@ android {
         minSdk 26
         // 28: the bundled Java can only be executed at this target level
         targetSdk 28
-        versionCode 2
-        versionName '0.3'
+        versionCode 3
+        versionName '0.4'
     }
     androidResources { noCompress 'bin' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

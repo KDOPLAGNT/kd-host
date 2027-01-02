@@ -1,4 +1,4 @@
-<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KD Host</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KD Host</title>
 <style>
 body{margin:0;background:#101314;color:#eceFee;font:16px/1.5 system-ui,sans-serif}
 main{max-width:720px;margin:auto;padding:24px 20px 60px}
@@ -53,65 +53,65 @@ const field=(ph,type)=>el('input',{placeholder:ph,type:type||'text'});
 const pick=values=>{const s=el('select');for(const v of values)s.add(new Option(v));return s};
 const people=list=>{const s=el('select');for(const u of list)s.add(new Option(u.display+' (@'+u.name+')',u.name));return s};
 const head=t=>el('h2',{textContent:t});
-function page(title,sub,back){view++;clearInterval(timer);app.replaceChildren();if(back)add(btn('← ফিরে যান',back));add(el('h1',{textContent:title}),el('div',{className:'m',textContent:sub||''}))}
-function state(s){const t=s.status;if(!t)return'ফোন অফলাইন';return t.note||(t.running?'চালু':'বন্ধ')}
-function usage(s){const t=s.status;return t?`RAM ${s.ram} MB · CPU ${t.cpu} কোর · ফোনে খালি ${t.free} GB · সার্ভার ${t.used} MB`:`RAM ${s.ram} MB`}
+function page(title,sub,back){view++;clearInterval(timer);app.replaceChildren();if(back)add(btn('← Back',back));add(el('h1',{textContent:title}),el('div',{className:'m',textContent:sub||''}))}
+function state(s){const t=s.status;if(!t)return'Phone offline';return (t.running?'Running':'Off')+(t.note?' · '+t.note:'')}
+function usage(s){const t=s.status;return t?`RAM ${s.ram} MB · CPU ${t.cpu} cores · ${t.free} GB free on phone · server files ${t.used} MB`:`RAM ${s.ram} MB`}
 
 async function auth(){
-  page('KD Host','আপনার Minecraft সার্ভার');
+  page('KD Host','Your Minecraft servers');
   let first;
   try{({first}=await call('first'))}catch(e){
-    add(el('p',{textContent:'সমস্যা: '+e.message}),btn('আবার চেষ্টা করুন',auth,'main'));return}
-  const n=field('ইউজার নাম'),p=field('পাসওয়ার্ড','password'),c=field('Setup code'),d=field('ডিসপ্লে নেম (যেমন KD OP)');
-  add(n,p,btn('লগইন',async()=>{store.set((await call('login',{name:n.value,password:p.value})).token);await home()},'main'));
-  if(first)add(head('প্রথমবার: অ্যাডমিন (kdoplagnt) তৈরি'),el('p',{className:'m',textContent:'উপরে পাসওয়ার্ড, নিচে ডিসপ্লে নেম আর setup code দিন।'}),d,c,
-    btn('অ্যাডমিন তৈরি',async()=>{store.set((await call('setup',{password:p.value,code:c.value,display:d.value})).token);await home()}));
+    add(el('p',{textContent:'Problem: '+e.message}),btn('Try again',auth,'main'));return}
+  const n=field('User name'),p=field('Password','password'),c=field('Setup code'),d=field('Display name (e.g. KD OP)');
+  add(n,p,btn('Log in',async()=>{store.set((await call('login',{name:n.value,password:p.value})).token);await home()},'main'));
+  if(first)add(head('First time: create the admin (kdoplagnt)'),el('p',{className:'m',textContent:'Type a password above, then a display name and the setup code below.'}),d,c,
+    btn('Create admin',async()=>{store.set((await call('setup',{password:p.value,code:c.value,display:d.value})).token);await home()}));
 }
 async function home(){
   const me=await call('me'),list=await call('servers');
-  page(me.display,'@'+me.name+(me.admin?' · অ্যাডমিন':''));
+  page(me.display,'@'+me.name+(me.admin?' · Admin':''));
   for(const s of list)add(row(s.name,`${s.software} ${s.version} · ${state(s)}${me.admin?' · '+s.owner:''}`,()=>server(me,s.id)));
-  if(!list.length)add(el('p',{className:'m',textContent:'এখনো কোনো সার্ভার নেই।'}));
-  if(me.admin)add(btn('+ নতুন সার্ভার',()=>create(),'main'),btn('ইউজার',()=>users()));
-  add(btn('ডিসপ্লে নেম বদলান',async()=>{const v=prompt('নতুন ডিসপ্লে নেম',me.display);if(v){await call('rename',{display:v});await home()}}));
-  add(btn('লগআউট',async()=>{store.set('');await auth()},'d'));
+  if(!list.length)add(el('p',{className:'m',textContent:'No servers yet.'}));
+  if(me.admin)add(btn('+ New server',()=>create(),'main'),btn('Users',()=>users()));
+  add(btn('Change display name',async()=>{const v=prompt('New display name',me.display);if(v){await call('rename',{display:v});await home()}}));
+  add(btn('Log out',async()=>{store.set('');await auth()},'d'));
 }
 async function users(){
   const list=await call('users');
-  page('ইউজার','যাদের সার্ভার দেবেন',home);
-  const n=field('ইউজার নেম (ছোট হাতের: a-z, 0-9, _)'),d=field('ডিসপ্লে নেম (যেমন খুশি)'),p=field('পাসওয়ার্ড (কমপক্ষে ৮)');
+  page('Users','People you give servers to',home);
+  const n=field('User name (lowercase: a-z, 0-9, _)'),d=field('Display name (anything)'),p=field('Password (8 or more)');
   n.oninput=()=>n.value=n.value.toLowerCase();
-  add(n,d,p,btn('ইউজার বানান',async()=>{await call('addUser',{name:n.value,display:d.value,password:p.value});say('তৈরি হয়েছে');await users()},'main'));
-  for(const u of list)add(row(u.display,'@'+u.name+(u.name=='kdoplagnt'?' · অ্যাডমিন':' · মুছতে চাপুন'),async()=>{if(u.name!='kdoplagnt'&&confirm(u.name+' মুছবেন?')){await call('delUser',{name:u.name});await users()}}));
+  add(n,d,p,btn('Create user',async()=>{await call('addUser',{name:n.value,display:d.value,password:p.value});say('Created');await users()},'main'));
+  for(const u of list)add(row(u.display,'@'+u.name+(u.name=='kdoplagnt'?' · Admin':' · tap to delete'),async()=>{if(u.name!='kdoplagnt'&&confirm(u.name+': delete?')){await call('delUser',{name:u.name});await users()}}));
 }
 async function create(){
   const owners=await call('users');
-  page('নতুন সার্ভার','ফাইল নামবে মালিকের ফোনে',home);
-  const name=field('সার্ভারের নাম'),sw=pick(['paper','purpur','folia','vanilla','fabric','velocity']),ver=el('select'),owner=people(owners),ram=pick([768,1024,1536,2048,3072,4096]);
-  const fill=run(async()=>{const k=sw.value;ver.replaceChildren(new Option('লোড হচ্ছে…',''));const v=await call('versions',{software:k});if(sw.value==k)ver.replaceChildren(...v.map(x=>new Option(x)))});
+  page('New server','Files download to the owner phone',home);
+  const name=field('Server name'),sw=pick(['paper','purpur','folia','vanilla','fabric','velocity']),ver=el('select'),owner=people(owners),ram=pick([768,1024,1536,2048,3072,4096]);
+  const fill=run(async()=>{const k=sw.value;ver.replaceChildren(new Option('Loading…',''));const v=await call('versions',{software:k});if(sw.value==k)ver.replaceChildren(...v.map(x=>new Option(x)))});
   sw.onchange=fill;ram.value=1024;
-  add(name,head('সফটওয়্যার'),sw,head('ভার্সন'),ver,head('কার ফোনে'),owner,head('RAM (MB)'),ram,
-    btn('বানান',async()=>{await call('create',{name:name.value,software:sw.value,version:ver.value,owner:owner.value,ram:ram.value});await home()},'main'));
+  add(name,head('Software'),sw,head('Version'),ver,head('Whose phone'),owner,head('RAM (MB)'),ram,
+    btn('Create',async()=>{await call('create',{name:name.value,software:sw.value,version:ver.value,owner:owner.value,ram:ram.value});await home()},'main'));
   fill();
 }
 async function server(me,id){
   const find=async()=>(await call('servers')).find(s=>s.id==id);
   const s=await find();if(!s)return home();
-  page(s.name,`${s.software} ${s.version} · মালিক ${s.owner||'নেই'}`,home);
-  const now=el('div'),info=el('div',{className:'m'}),log=el('pre'),cmd=field('কমান্ড লিখে Enter'),agree=el('input',{type:'checkbox'});
-  const send=async(type,text)=>{await call('command',{id,type,text,eula:agree.checked||undefined});say('পাঠানো হয়েছে। কয়েক সেকেন্ড লাগবে।')};
+  page(s.name,`${s.software} ${s.version} · owner ${s.owner||'none'}`,home);
+  const now=el('div'),info=el('div',{className:'m'}),log=el('pre'),cmd=field('Type a command, press Enter'),agree=el('input',{type:'checkbox'});
+  const send=async(type,text)=>{await call('command',{id,type,text,eula:agree.checked||undefined});say('Sent. It takes a few seconds.')};
   add(now,info);
-  if(!s.eula&&s.owner==me.name&&s.software!='velocity')add(el('p',{},agree,'আমি ',el('a',{href:'https://aka.ms/MinecraftEULA',target:'_blank',textContent:'Minecraft EULA'}),' মানছি'));
+  if(!s.eula&&s.owner==me.name&&s.software!='velocity')add(el('p',{},agree,'I accept the ',el('a',{href:'https://aka.ms/MinecraftEULA',target:'_blank',textContent:'Minecraft EULA'}),''));
   add(btn('Start',()=>send('start')),btn('Stop',()=>send('stop')),btn('Restart',()=>send('restart')),log,cmd);
   cmd.onkeydown=e=>{if(e.key=='Enter')run(async()=>{await send('console',cmd.value);cmd.value=''})()};
   if(s.software!='vanilla'){
-    const q=field('প্লাগইন / মডের Modrinth নাম (যেমন essentialsx)');
-    add(head('প্লাগইন ইনস্টল'),q,btn('ইনস্টল',()=>send('install',q.value)));
-    if(s.software=='paper'||s.software=='purpur')add(btn('playit plugin বসান',()=>send('playit')));
+    const q=field('Modrinth name of a plugin or mod (e.g. essentialsx)');
+    add(head('Install plugin'),q,btn('Install',()=>send('install',q.value)));
+    if(s.software=='paper'||s.software=='purpur')add(btn('Add playit plugin',()=>send('playit')));
   }
   if(me.admin){const o=people(await call('users'));o.value=s.owner;
-    add(head('মালিক বদলান'),o,btn('বদলান',async()=>{await call('assign',{id,owner:o.value});await server(me,id)}),
-      btn('সার্ভার মুছুন',async()=>{if(confirm('তালিকা থেকে মুছবেন?')){await call('delete',{id});await home()}},'d'))}
+    add(head('Change owner'),o,btn('Change',async()=>{await call('assign',{id,owner:o.value});await server(me,id)}),
+      btn('Delete server',async()=>{if(confirm('Remove from the list?')){await call('delete',{id});await home()}},'d'))}
   const mine=view;
   const poll=run(async()=>{const x=await find();if(!x||mine!=view)return;now.textContent=state(x);info.textContent=usage(x);const text=(x.status?.lines||[]).join('\n');if(log.textContent!=text){log.textContent=text;log.scrollTop=log.scrollHeight}});
   timer=setInterval(poll,8000);poll();

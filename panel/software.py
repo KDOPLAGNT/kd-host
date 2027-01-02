@@ -54,7 +54,7 @@ def jar_url(kind, version):
     if kind in ("paper", "folia", "velocity"):
         builds = get(f"{FILL}{kind}/versions/{v}/builds")
         if not builds:
-            raise ValueError("এই ভার্সনের কোনো বিল্ড নেই")
+            raise ValueError("No build for this version")
         pick = next((b for b in builds if b["channel"] == "STABLE"), builds[0])
         return pick["downloads"]["server:default"]["url"]
     if kind == "purpur":
@@ -66,7 +66,7 @@ def jar_url(kind, version):
     for entry in get(MOJANG)["versions"]:
         if entry["id"] == version:
             return get(entry["url"])["downloads"]["server"]["url"]
-    raise ValueError("ভার্সন পাওয়া যায়নি")
+    raise ValueError("Version not found")
 
 
 def search(kind, version, query):
@@ -88,7 +88,7 @@ def install(kind, version, project, folder, seen=None):
         url += "&game_versions=" + quote(json.dumps([version]))
     found = get(url)
     if not found:
-        raise ValueError("এই ভার্সনের জন্য ফাইল নেই")
+        raise ValueError("No file for this version")
     file = next((f for f in found[0]["files"] if f["primary"]), found[0]["files"][0])
     os.makedirs(folder, exist_ok=True)
     download(file["url"], os.path.join(folder, os.path.basename(file["filename"])))

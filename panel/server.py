@@ -65,9 +65,9 @@ def inside(base, relative):
     path = os.path.realpath(os.path.join(base, relative.lstrip("/")))
     root = os.path.realpath(base)
     if path != root and not path.startswith(root + os.sep):
-        raise Bad("এই পথ অনুমোদিত নয়", 403)
+        raise Bad("Path not allowed", 403)
     if os.path.basename(path) == "kdhost.json":
-        raise Bad("এই ফাইল বদলানো যায় না", 403)
+        raise Bad("This file cannot be changed", 403)
     return path
 
 
@@ -88,7 +88,7 @@ def pump(process, log):
     for line in process.stdout:
         log["count"] += 1
         log["lines"].append(line.rstrip("\n"))
-    log["lines"].append(f"[KD Host] সার্ভার বন্ধ হয়েছে (code {process.wait()})")
+    log["lines"].append(f"[KD Host] Server stopped (code {process.wait()})")
     log["count"] += 1
 
 
@@ -98,9 +98,9 @@ def start(sid):
         if alive(sid):
             return
         if sum(alive(s) for s in running) >= MAX_RUNNING:
-            raise Bad("এখন সব জায়গা ভরা। পরে চেষ্টা করুন।")
+            raise Bad("Another server is already running. Stop it first.")
         if not info.get("eula") and info["software"] != "velocity":
-            raise Bad("আগে Minecraft EULA মেনে নিতে হবে")
+            raise Bad("Accept the Minecraft EULA first")
         ram = min(info.get("ram", RAM_MB), int(os.environ.get("KD_MAX_RAM", "8192")))
         command = [JAVA, "-Xms128M", f"-Xmx{ram}M", f"-Djava.io.tmpdir={folder(sid)}", "-jar", "server.jar"]
         if info["software"] != "velocity":
@@ -110,14 +110,14 @@ def start(sid):
                                        stderr=subprocess.STDOUT, text=True, errors="replace", bufsize=1,
                                        env=dict({k: v for k, v in os.environ.items() if k in ("PATH", "LD_LIBRARY_PATH")}, HOME=folder(sid)))
         except FileNotFoundError:
-            raise Bad("এই কম্পিউটারে Java নেই")
+            raise Bad("Java is missing")
         log = running[sid] = {"process": process, "lines": deque(maxlen=500), "count": 0}
         threading.Thread(target=pump, args=(process, log), daemon=True).start()
 
 
 def send(sid, command):
     if not alive(sid):
-        raise Bad("সার্ভার চালু নেই")
+        raise Bad("Server is not running")
     process = running[sid]["process"]
     process.stdin.write(command.replace("\n", " ") + "\n")
     process.stdin.flush()
@@ -145,7 +145,7 @@ def backup(sid):
     for name in old[:max(0, len(old) - 2)]:  # keep three
         os.remove(os.path.join(target, name))
     if used_mb(sid) * 2 > DISK_MB:
-        raise Bad("ব্যাকআপের জায়গা নেই")
+        raise Bad("Not enough space for a backup")
     name = time.strftime("%Y%m%d-%H%M%S") + ".zip"
     if alive(sid):
         send(sid, "save-all")
@@ -161,10 +161,10 @@ def backup(sid):
 
 def restore(sid, name):
     if alive(sid):
-        raise Bad("আগে সার্ভার বন্ধ করুন")
+        raise Bad("Stop the server first")
     source = os.path.join(BACKUPS, sid, os.path.basename(name))
     if not os.path.isfile(source):
-        raise Bad("ব্যাকআপ নেই", 404)
+        raise Bad("Backup not found", 404)
     with zipfile.ZipFile(source) as z:
         fresh = folder(sid) + ".new"
         shutil.rmtree(fresh, ignore_errors=True)
@@ -202,14 +202,14 @@ def create(user, body):
     kind, version = body.get("software"), str(body.get("version", ""))
     name = str(body.get("name", "")).strip()[:32] or "My Server"
     if kind not in software.NAMES or not re.fullmatch(r"[\w.\-]{1,32}", version):
-        raise Bad("সফটওয়্যার বা ভার্সন ঠিক নেই")
+        raise Bad("Bad software or version")
     if kind != "velocity" and body.get("eula") is not True:
-        raise Bad("Minecraft EULA মেনে নিতে হবে")
+        raise Bad("Accept the Minecraft EULA")
     with lock:
         existing = [meta(s) for s in os.listdir(SERVERS)]
         existing = [m for m in existing if m]
         if not user["admin"] and sum(m["owner"] == user["name"] for m in existing) >= PER_USER:
-            raise Bad(f"প্রতি অ্যাকাউন্টে {PER_USER}টি সার্ভার")
+            raise Bad(f"Limit: {PER_USER} server(s) per account")
         port = next(p for p in range(25565, 26000) if p not in {m["port"] for m in existing})
         sid = secrets.token_hex(4)
         os.makedirs(folder(sid))
@@ -235,23 +235,23 @@ def account(body, register):
         users = load(USERS, {})
         if register:
             if not re.fullmatch(r"[a-z0-9_]{3,20}", name) or not 8 <= len(password) <= 128:
-                raise Bad("নাম ৩–২০ অক্ষর (a-z, 0-9, _), পাসওয়ার্ড কমপক্ষে ৮ অক্ষর")
+                raise Bad("User name: 3-20 of a-z, 0-9, _. Password: 8 or more.")
             if name in users:
-                raise Bad("এই নাম নেওয়া হয়ে গেছে")
+                raise Bad("That name is taken")
             if len(users) >= MAX_USERS:
-                raise Bad("নতুন অ্যাকাউন্ট এখন বন্ধ")
+                raise Bad("Sign-up is closed")
             if not users and body.get("code") != setup_code:
-                raise Bad("প্রথম (admin) অ্যাকাউন্টের জন্য টার্মিনালের setup code দিন")
+                raise Bad("Enter the setup code from the terminal for the admin account")
             salt = secrets.token_hex(16)
             users[name] = {"salt": salt, "hash": digest(password, salt), "admin": not users}
             save(USERS, users)
         recent = [t for t in failures.get(name, []) if time.time() - t < 600]
         if len(recent) >= 8:
-            raise Bad("অনেকবার ভুল হয়েছে। ১০ মিনিট পরে চেষ্টা করুন।", 429)
+            raise Bad("Too many wrong tries. Wait 10 minutes.", 429)
         user = users.get(name)
         if not user or len(password) > 128 or not hmac.compare_digest(user["hash"], digest(password, user["salt"])):
             failures[name] = recent + [time.time()]
-            raise Bad("নাম বা পাসওয়ার্ড ভুল", 401)
+            raise Bad("Wrong name or password", 401)
         token = secrets.token_urlsafe(32)
         sessions[token] = name
         return token
@@ -266,7 +266,7 @@ def api(user, action, query, body, raw):
     if action == "versions":
         kind = query.get("software")
         if kind not in software.NAMES:
-            raise Bad("অজানা সফটওয়্যার")
+            raise Bad("Unknown software")
         return software.versions(kind)
     if action == "create":
         return create(user, body)
@@ -274,7 +274,7 @@ def api(user, action, query, body, raw):
     sid = str(query.get("id") or body.get("id", ""))
     info = meta(sid)
     if not info or not (user["admin"] or info["owner"] == user["name"]):
-        raise Bad("সার্ভার নেই", 404)
+        raise Bad("Server not found", 404)
     base, kind = folder(sid), info["software"]
 
     if action == "console":
@@ -289,7 +289,7 @@ def api(user, action, query, body, raw):
     if action == "read":
         path = inside(base, query.get("path", ""))
         if not TEXT.match(path) or os.path.getsize(path) > 500_000:
-            raise Bad("এই ফাইল এডিট করা যায় না")
+            raise Bad("This file cannot be edited")
         with open(path, encoding="utf-8", errors="replace") as f:
             return {"text": f.read()}
     if action == "backups":
@@ -297,11 +297,11 @@ def api(user, action, query, body, raw):
         return sorted((f for f in os.listdir(target) if f.endswith(".zip")), reverse=True) if os.path.isdir(target) else []
     if action == "search":
         if kind not in software.LOADERS:
-            raise Bad("এই সফটওয়্যারে প্লাগইন নেই")
+            raise Bad("This software has no plugins")
         return software.search(kind, info["version"], query.get("q", ""))
 
     if body is None or not query.get("post"):
-        raise Bad("POST লাগবে", 405)
+        raise Bad("POST required", 405)
     if action == "start":
         start(sid)
     elif action == "stop":
@@ -316,28 +316,28 @@ def api(user, action, query, body, raw):
     elif action == "write":
         path = inside(base, str(body.get("path", "")))
         if not TEXT.match(path):
-            raise Bad("শুধু টেক্সট ফাইল সেভ করা যায়")
+            raise Bad("Only text files can be saved")
         with open(path, "w", encoding="utf-8") as f:
             f.write(str(body.get("text", "")))
     elif action == "remove":
         path = inside(base, str(body.get("path", "")))
         if path == os.path.realpath(base):
-            raise Bad("পুরো ফোল্ডার মোছা যায় না")
+            raise Bad("The whole folder cannot be deleted")
         shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
     elif action == "upload":
         # Jars are programs that run on the host, so only the owner of the machine may upload them.
         name = os.path.basename(query.get("name", ""))
         if not name or (not user["admin"] and not (TEXT.match(name) or name.lower().endswith((".dat", ".mca", ".png")))):
-            raise Bad("এই ধরনের ফাইল শুধু admin আপলোড করতে পারে", 403)
+            raise Bad("Only the admin can upload this file type", 403)
         if used_mb(sid) + len(raw) // 1048576 > DISK_MB:
-            raise Bad("জায়গা শেষ")
+            raise Bad("Out of space")
         with open(inside(base, os.path.join(query.get("path", ""), name)), "wb") as f:
             f.write(raw)
     elif action == "install":
         if kind not in software.LOADERS:
-            raise Bad("এই সফটওয়্যারে প্লাগইন নেই")
+            raise Bad("This software has no plugins")
         if used_mb(sid) >= DISK_MB:
-            raise Bad("জায়গা শেষ")
+            raise Bad("Out of space")
         target = inside(base, "mods" if kind == "fabric" else "plugins")
         return {"files": software.install(kind, info["version"], str(body.get("project", "")), target)}
     elif action == "backup":
@@ -357,7 +357,7 @@ def api(user, action, query, body, raw):
         shutil.rmtree(os.path.join(BACKUPS, sid), ignore_errors=True)
         running.pop(sid, None)
     else:
-        raise Bad("অজানা কাজ", 404)
+        raise Bad("Unknown action", 404)
     return {}
 
 
@@ -398,17 +398,17 @@ class Handler(BaseHTTPRequestHandler):
             if post:
                 # A custom header cannot be sent cross-site without permission, which blocks forged requests.
                 if self.headers.get("X-KD") != "1":
-                    raise Bad("অনুরোধ বাতিল", 403)
+                    raise Bad("Request refused", 403)
                 query["post"] = True
                 length = int(self.headers.get("Content-Length") or 0)
                 signed_in = token in sessions
                 if length < 0 or length > (100 * 1048576 if signed_in and action == "upload" else 1048576):
-                    raise Bad("ফাইল অনেক বড়", 413)
+                    raise Bad("File too large", 413)
                 raw = self.rfile.read(length)
                 if action != "upload":
                     body = json.loads(raw or b"{}")
                     if not isinstance(body, dict):
-                        raise Bad("ভুল অনুরোধ")
+                        raise Bad("Bad request")
                 if action in ("login", "register"):
                     return self.reply(200, {}, cookie=account(body, action == "register"))
                 if action == "logout":
@@ -425,7 +425,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, api(user, action, query, body, raw))
             name = sessions.get(token)
             if not name:
-                raise Bad("লগইন করুন", 401)
+                raise Bad("Log in", 401)
             user = dict(load(USERS, {})[name], name=name)
             self.reply(200, api(user, action, query, body, raw))
         except Bad as e:
@@ -434,7 +434,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(400, {"error": str(e)})
         except Exception as e:
             print("error", action, repr(e))
-            self.reply(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "কাজটি হয়নি"})
+            self.reply(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Something went wrong"})
 
     def log_message(self, *args):
         pass

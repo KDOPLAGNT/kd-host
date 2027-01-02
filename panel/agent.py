@@ -1,11 +1,11 @@
 """Links this phone to the website: downloads assigned servers, runs commands, reports status."""
-import json, os, shutil, threading, time, urllib.error, urllib.request
+import json, os, shutil, threading, time, urllib.error, urllib.parse, urllib.request
 
 import software
 
 PLAYIT = "https://github.com/playit-cloud/playit-minecraft-plugin/releases/latest/download/playit-minecraft-plugin.jar"
 host = None          # the panel module
-message = "অপেক্ষা করছে"
+message = "Waiting"
 notes, jobs, waiting = {}, set(), {}
 
 
@@ -24,17 +24,21 @@ def post(url, action, body, token=""):
         try:
             raise ValueError(json.load(e)["error"])
         except (KeyError, json.JSONDecodeError):
-            raise ValueError(f"ওয়েবসাইট থেকে উত্তর {e.code}")
+            raise ValueError(f"Website answered {e.code}")
 
 
 def connect(body):
-    url = str(body.get("url", "")).strip().rstrip("/")
+    url = str(body.get("url", "")).strip()
+    if url and "://" not in url:
+        url = "https://" + url
+    parts = urllib.parse.urlsplit(url)
+    url = f"{parts.scheme}://{parts.netloc}" if url else ""
     if not url:
         if os.path.exists(path()):
             os.remove(path())
         return {}
     if not url.startswith("https://") and not url.startswith("http://127.0.0.1"):
-        raise ValueError("ঠিকানা https:// দিয়ে শুরু হতে হবে")
+        raise ValueError("The address must start with https://")
     name = str(body.get("name", "")).strip().lower()
     token = post(url, "login", {"name": name, "password": str(body.get("password", ""))})["token"]
     host.save(path(), {"url": url, "name": name, "token": token})
@@ -53,7 +57,7 @@ def prepare(spec):
     os.makedirs(folder, exist_ok=True)
     jar = os.path.join(folder, "server.jar")
     if not os.path.exists(jar):
-        notes[sid] = "ফাইল ডাউনলোড হচ্ছে…"
+        notes[sid] = "Downloading files…"
         software.download(software.jar_url(spec["software"], spec["version"]), jar)
     old = host.meta(sid)
     used = {m["port"] for m in (host.meta(s) for s in os.listdir(host.SERVERS) if s != sid) if m}
@@ -72,7 +76,8 @@ def run(spec, commands):
     sid = spec["id"]
     try:
         prepare(spec)
-        notes.pop(sid, None)
+        if notes.get(sid) == "Downloading files…" or commands:  # keep results visible until the next command
+            notes.pop(sid, None)
         for c in commands:
             kind, text = c["type"], c["text"]
             if kind == "start":
@@ -86,15 +91,15 @@ def run(spec, commands):
                 host.send(sid, text)
             elif spec["software"] in software.LOADERS:
                 target = os.path.join(host.folder(sid), "mods" if spec["software"] == "fabric" else "plugins")
-                notes[sid] = "ইনস্টল হচ্ছে…"
+                notes[sid] = "Installing…"
                 if kind == "playit":
                     os.makedirs(target, exist_ok=True)
                     software.download(PLAYIT, os.path.join(target, "playit-minecraft-plugin.jar"))
                 else:
                     software.install(spec["software"], spec["version"], text.strip().lower(), target)
-                notes[sid] = "ইনস্টল হয়েছে, Restart দিন"
+                notes[sid] = "Installed. Press Restart."
     except Exception as e:
-        notes[sid] = "সমস্যা: " + str(e)[:150]
+        notes[sid] = "Problem: " + str(e)[:150]
     finally:
         jobs.discard(sid)
 
@@ -130,9 +135,9 @@ def loop():
         try:
             if os.path.exists(path()):
                 known = tick(host.load(path(), {}), known)
-                message = f"যুক্ত আছে · {len(known)}টি সার্ভার"
+                message = f"Connected · {len(known)} server(s)"
         except Exception as e:
-            message = "সংযোগ নেই: " + str(e)[:100]
+            message = "No connection: " + str(e)[:100]
         time.sleep(12)
 
 
