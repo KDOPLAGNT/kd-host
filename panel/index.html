@@ -14,6 +14,28 @@ textarea{min-height:60vh;font:13px/1.5 monospace}
 pre{height:45vh;overflow:auto;font:12px/1.5 monospace;white-space:pre-wrap;border-bottom:1px solid #222829;margin:0}
 a{color:#4ade9a}
 #msg{position:fixed;bottom:0;left:0;right:0;padding:12px 20px;background:#1b2122;display:none}
+/* premium red and black theme */
+:root{--red:#ff2d3d;--deep:#9b0716}
+body{background:radial-gradient(120% 55% at 50% -10%,#3a0a10 0%,#12070a 45%,#08070a 100%) fixed;color:#f6eeee;letter-spacing:.1px}
+main{padding-top:30px}
+main:before{content:"KD HOST";display:block;font:800 12px system-ui;letter-spacing:6px;color:var(--red);padding-bottom:18px;margin-bottom:18px;border-bottom:1px solid;border-image:linear-gradient(90deg,var(--red),transparent) 1}
+h1{font-size:34px;font-weight:800;letter-spacing:-.5px;background:linear-gradient(180deg,#fff 40%,#ff9aa2);-webkit-background-clip:text;background-clip:text;color:transparent}
+.m{color:#a8959a}
+.row{position:relative;padding:17px 30px 17px 14px;border-bottom:1px solid #ffffff12;border-left:2px solid #ff2d3d55;transition:background .2s,border-color .2s,padding .2s}
+.row>div:first-child{font-weight:650;font-size:17px}
+.row:after{content:"›";position:absolute;right:6px;top:50%;transform:translateY(-50%);color:var(--red);font-size:24px}
+.row:hover,.row:active{background:linear-gradient(90deg,#ff2d3d22,transparent);border-left-color:var(--red);padding-left:20px}
+button.a{color:#ff5563;letter-spacing:.3px}
+button.a.main{display:block;width:100%;margin-top:18px;padding:15px;border-radius:8px;color:#fff;background:linear-gradient(135deg,var(--red),var(--deep));box-shadow:0 8px 28px #ff2d3d45}
+button.a.d{color:#c98b91}
+button:disabled{opacity:.5}
+input,select,textarea{border-bottom-color:#ffffff24;padding:13px 0;caret-color:var(--red)}
+input:focus,select:focus,textarea:focus{outline:0;border-bottom-color:var(--red)}
+input[type=checkbox]{accent-color:var(--red)}
+select option{background:#14080b}
+pre{color:#ffdfe2;background:linear-gradient(180deg,#00000080,#00000030);padding:12px;border-bottom:1px solid #ff2d3d66}
+a{color:#ff7681}
+#msg{background:#1c0a0e;border-top:1px solid var(--red)}
 </style></head><body><main id="app"></main><div id="msg"></div>
 <script>
 const app=document.getElementById('app');let timer,view=0;
@@ -34,14 +56,14 @@ async function auth(){
   const {first}=await call('first'),n=field('ইউজার নাম'),p=field('পাসওয়ার্ড (কমপক্ষে ৮)','password'),c=field('Setup code');
   add(n,p);if(first)add(c);
   const go=a=>async()=>{await call(a,null,{name:n.value,password:p.value,code:c.value});await home()};
-  if(!first)add(btn('লগইন',go('login')));add(btn('অ্যাকাউন্ট খুলুন',go('register')));
+  if(!first)add(btn('লগইন',go('login'),'main'));add(btn('অ্যাকাউন্ট খুলুন',go('register'),first?'main':''));
 }
 async function home(){
   const me=await call('me'),list=await call('servers');
   page('KD Host',me.name+(me.admin?' (admin)':''));
   for(const s of list)add(row(s.name,`${s.software} ${s.version} · ${s.running?'চালু':'বন্ধ'}${me.admin?' · '+s.owner:''}`,()=>server(s)));
   if(!list.length)add(el('p',{className:'m',textContent:'এখনো কোনো সার্ভার নেই।'}));
-  add(btn('+ নতুন সার্ভার',create),btn('লগআউট',async()=>{await call('logout',null,{});await auth()}));
+  add(btn('+ নতুন সার্ভার',create,'main'),btn('লগআউট',async()=>{await call('logout',null,{});await auth()}));
 }
 async function create(){
   page('নতুন সার্ভার','',home);
@@ -50,7 +72,7 @@ async function create(){
   const fill=run(async()=>{const k=sw.value;ver.replaceChildren(new Option('লোড হচ্ছে…',''));const v=await call('versions',{software:k});if(sw.value==k)ver.replaceChildren(...v.map(x=>new Option(x)))});
   sw.onchange=fill;
   add(name,sw,ver,el('p',{},eula,'আমি ',el('a',{href:'https://aka.ms/MinecraftEULA',target:'_blank',textContent:'Minecraft EULA'}),' মানছি'));
-  const b=btn('বানান',async()=>{b.disabled=true;say('ডাউনলোড হচ্ছে…');try{const s=await call('create',null,{name:name.value,software:sw.value,version:ver.value,eula:eula.checked});await server(s)}finally{b.disabled=false}});
+  const b=btn('বানান',async()=>{b.disabled=true;say('ডাউনলোড হচ্ছে…');try{const s=await call('create',null,{name:name.value,software:sw.value,version:ver.value,eula:eula.checked});await server(s)}finally{b.disabled=false}},'main');
   add(b);fill();
 }
 async function server(s){
