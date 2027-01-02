@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """KD Host web panel. Only the Python standard library is needed."""
-import hashlib, hmac, json, os, re, secrets, shutil, subprocess, threading, time, zipfile
+import hashlib, hmac, json, os, re, secrets, shutil, subprocess, sys, threading, time, zipfile
 from collections import deque
 from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+import agent
 import software
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -100,13 +101,14 @@ def start(sid):
             raise Bad("এখন সব জায়গা ভরা। পরে চেষ্টা করুন।")
         if not info.get("eula") and info["software"] != "velocity":
             raise Bad("আগে Minecraft EULA মেনে নিতে হবে")
-        command = [JAVA, "-Xms128M", f"-Xmx{RAM_MB}M", "-jar", "server.jar"]
+        ram = min(info.get("ram", RAM_MB), int(os.environ.get("KD_MAX_RAM", "8192")))
+        command = [JAVA, "-Xms128M", f"-Xmx{ram}M", f"-Djava.io.tmpdir={folder(sid)}", "-jar", "server.jar"]
         if info["software"] != "velocity":
             command.append("nogui")
         try:
             process = subprocess.Popen(command, cwd=folder(sid), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                        stderr=subprocess.STDOUT, text=True, errors="replace", bufsize=1,
-                                       env={"PATH": os.environ.get("PATH", ""), "HOME": folder(sid)})
+                                       env=dict({k: v for k, v in os.environ.items() if k in ("PATH", "LD_LIBRARY_PATH")}, HOME=folder(sid)))
         except FileNotFoundError:
             raise Bad("এই কম্পিউটারে Java নেই")
         log = running[sid] = {"process": process, "lines": deque(maxlen=500), "count": 0}
@@ -414,6 +416,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, {}, cookie="")
             if action == "first":
                 return self.reply(200, {"first": not load(USERS, {})})
+            # the Android app signs in with a token that only it and this process know
+            app_token = os.environ.get("KD_TOKEN")
+            if app_token and hmac.compare_digest(token.encode(), app_token.encode()):
+                user = {"name": "phone", "admin": True}
+                if action == "online":
+                    return self.reply(200, agent.connect(body) if post else agent.state())
+                return self.reply(200, api(user, action, query, body, raw))
             name = sessions.get(token)
             if not name:
                 raise Bad("লগইন করুন", 401)
@@ -421,6 +430,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, api(user, action, query, body, raw))
         except Bad as e:
             self.reply(e.status, {"error": str(e)})
+        except ValueError as e:
+            self.reply(400, {"error": str(e)})
         except Exception as e:
             print("error", action, repr(e))
             self.reply(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "কাজটি হয়নি"})
@@ -435,6 +446,7 @@ def main():
     port = int(os.environ.get("PORT", "8080"))
     httpd = ThreadingHTTPServer((os.environ.get("KD_BIND", "127.0.0.1"), port), Handler)
     threading.Thread(target=scheduler, daemon=True).start()
+    agent.begin(sys.modules[__name__])
     print(f"KD Host: http://127.0.0.1:{port}")
     if not load(USERS, {}):
         print("Admin setup code:", setup_code, flush=True)

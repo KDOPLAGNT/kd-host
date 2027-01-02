@@ -1,14 +1,45 @@
 name: Build APK
 on: [push, workflow_dispatch]
 jobs:
-  build:
+  website:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - run: |
+          mkdir -p /tmp/kdt/src
+          echo 'public class F { public static void main(String[] a) throws Exception { var in = new java.io.BufferedReader(new java.io.InputStreamReader(System.in)); for (String l; (l = in.readLine()) != null; ) { System.out.println("got " + l); if (l.equals("stop")) break; } } }' > /tmp/kdt/src/F.java
+          cd /tmp/kdt/src && javac F.java && jar cfe ../server.jar F F.class
+      - run: node ci/test_central.mjs
+  android-server-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 ci/runtime.py x86_64 runtime-x86_64.tgz
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          script: bash ci/emulator.sh
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.14.3' }
+      - run: |
+          python3 ci/runtime.py aarch64 app/src/main/assets/runtime.bin
+          mkdir -p app/src/main/assets/panel
+          cp panel/*.py panel/index.html app/src/main/assets/panel/
+      # keeps one signing key between builds, so an update installs over the old app
+      - uses: actions/cache@v4
+        with: { path: ~/.android/debug.keystore, key: debug-keystore-v1 }
       - run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with: { name: KD-Host-APK, path: app/build/outputs/apk/debug/app-debug.apk }

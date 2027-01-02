@@ -1,0 +1,115 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KD Host</title>
+<style>
+body{margin:0;background:#101314;color:#eceFee;font:16px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:24px 20px 60px}
+h1{font-size:28px;margin:8px 0 2px}h2{font-size:13px;color:#8b9593;margin:28px 0 4px;font-weight:600}
+.m{color:#8b9593;font-size:14px}
+.row{display:block;width:100%;text-align:left;padding:14px 0;border:0;border-bottom:1px solid #222829;background:none;color:inherit;font:inherit;cursor:pointer}
+button.a{background:none;border:0;color:#4ade9a;font:600 16px system-ui;padding:10px 18px 10px 0;cursor:pointer}
+button.d{color:#ff6b6b}
+input,select,textarea{width:100%;box-sizing:border-box;background:none;border:0;border-bottom:1px solid #3a4344;color:inherit;font:inherit;padding:10px 0}
+select option{background:#101314}
+input[type=checkbox]{width:auto;margin-right:8px}
+textarea{min-height:60vh;font:13px/1.5 monospace}
+pre{height:45vh;overflow:auto;font:12px/1.5 monospace;white-space:pre-wrap;border-bottom:1px solid #222829;margin:0}
+a{color:#4ade9a}
+#msg{position:fixed;bottom:0;left:0;right:0;padding:12px 20px;background:#1b2122;display:none}
+/* premium red and black theme */
+:root{--red:#ff2d3d;--deep:#9b0716}
+body{background:radial-gradient(120% 55% at 50% -10%,#3a0a10 0%,#12070a 45%,#08070a 100%) fixed;color:#f6eeee;letter-spacing:.1px}
+main{padding-top:30px}
+main:before{content:"KD HOST";display:block;font:800 12px system-ui;letter-spacing:6px;color:var(--red);padding-bottom:18px;margin-bottom:18px;border-bottom:1px solid;border-image:linear-gradient(90deg,var(--red),transparent) 1}
+h1{font-size:34px;font-weight:800;letter-spacing:-.5px;background:linear-gradient(180deg,#fff 40%,#ff9aa2);-webkit-background-clip:text;background-clip:text;color:transparent}
+.m{color:#a8959a}
+.row{position:relative;padding:17px 30px 17px 14px;border-bottom:1px solid #ffffff12;border-left:2px solid #ff2d3d55;transition:background .2s,border-color .2s,padding .2s}
+.row>div:first-child{font-weight:650;font-size:17px}
+.row:after{content:"›";position:absolute;right:6px;top:50%;transform:translateY(-50%);color:var(--red);font-size:24px}
+.row:hover,.row:active{background:linear-gradient(90deg,#ff2d3d22,transparent);border-left-color:var(--red);padding-left:20px}
+button.a{color:#ff5563;letter-spacing:.3px}
+button.a.main{display:block;width:100%;margin-top:18px;padding:15px;border-radius:8px;color:#fff;background:linear-gradient(135deg,var(--red),var(--deep));box-shadow:0 8px 28px #ff2d3d45}
+button.a.d{color:#c98b91}
+button:disabled{opacity:.5}
+input,select,textarea{border-bottom-color:#ffffff24;padding:13px 0;caret-color:var(--red)}
+input:focus,select:focus,textarea:focus{outline:0;border-bottom-color:var(--red)}
+input[type=checkbox]{accent-color:var(--red)}
+select option{background:#14080b}
+pre{color:#ffdfe2;background:linear-gradient(180deg,#00000080,#00000030);padding:12px;border-bottom:1px solid #ff2d3d66}
+a{color:#ff7681}
+#msg{background:#1c0a0e;border-top:1px solid var(--red)}
+</style></head><body><main id="app"></main><div id="msg"></div>
+<script>
+const app=document.getElementById('app');let timer,view=0;
+const store={get(){try{return localStorage.kd||''}catch(e){return this.v||''}},set(v){this.v=v;try{localStorage.kd=v}catch(e){}}};
+function el(tag,props,...kids){const e=document.createElement(tag);Object.assign(e,props||{});e.append(...kids);return e}
+function say(t){const m=document.getElementById('msg');m.textContent=t;m.style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>m.style.display='none',4000)}
+async function call(action,body){
+  const r=await fetch('/api?action='+action,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+store.get()},body:JSON.stringify(body||{})});
+  const j=await r.json();if(!r.ok){if(r.status==401&&action!='login'){store.set('');auth()}throw Error(j.error)}return j}
+const run=f=>async()=>{try{await f()}catch(e){say(e.message)}};
+const add=(...n)=>app.append(...n);
+const btn=(label,f,cls)=>el('button',{className:'a '+(cls||''),textContent:label,onclick:run(f)});
+const row=(title,sub,f)=>el('button',{className:'row',onclick:run(f)},el('div',{textContent:title}),el('div',{className:'m',textContent:sub||''}));
+const field=(ph,type)=>el('input',{placeholder:ph,type:type||'text'});
+const pick=values=>{const s=el('select');for(const v of values)s.add(new Option(v));return s};
+const head=t=>el('h2',{textContent:t});
+function page(title,sub,back){view++;clearInterval(timer);app.replaceChildren();if(back)add(btn('← ফিরে যান',back));add(el('h1',{textContent:title}),el('div',{className:'m',textContent:sub||''}))}
+function state(s){const t=s.status;if(!t)return'ফোন অফলাইন';return t.note||(t.running?'চালু':'বন্ধ')}
+function usage(s){const t=s.status;return t?`RAM ${s.ram} MB · CPU ${t.cpu} কোর · ফোনে খালি ${t.free} GB · সার্ভার ${t.used} MB`:`RAM ${s.ram} MB`}
+
+async function auth(){
+  page('KD Host','আপনার Minecraft সার্ভার');
+  const {first}=await call('first');
+  const n=field('ইউজার নাম'),p=field('পাসওয়ার্ড','password'),c=field('Setup code');
+  add(n,p,btn('লগইন',async()=>{store.set((await call('login',{name:n.value,password:p.value})).token);await home()},'main'));
+  if(first)add(head('প্রথমবার: অ্যাডমিন (kdoplagnt) তৈরি'),el('p',{className:'m',textContent:'উপরে পাসওয়ার্ড আর নিচে setup code দিন।'}),c,
+    btn('অ্যাডমিন তৈরি',async()=>{store.set((await call('setup',{password:p.value,code:c.value})).token);await home()}));
+}
+async function home(){
+  const me=await call('me'),list=await call('servers');
+  page('KD Host',me.name+(me.admin?' · অ্যাডমিন':''));
+  for(const s of list)add(row(s.name,`${s.software} ${s.version} · ${state(s)}${me.admin?' · '+s.owner:''}`,()=>server(me,s.id)));
+  if(!list.length)add(el('p',{className:'m',textContent:'এখনো কোনো সার্ভার নেই।'}));
+  if(me.admin)add(btn('+ নতুন সার্ভার',()=>create(),'main'),btn('ইউজার',()=>users()));
+  add(btn('লগআউট',async()=>{store.set('');await auth()},'d'));
+}
+async function users(){
+  const list=await call('users');
+  page('ইউজার','যাদের সার্ভার দেবেন',home);
+  const n=field('নতুন ইউজার নাম'),p=field('পাসওয়ার্ড (কমপক্ষে ৮)');
+  add(n,p,btn('ইউজার বানান',async()=>{await call('addUser',{name:n.value,password:p.value});say('তৈরি হয়েছে');await users()},'main'));
+  for(const u of list)add(row(u,u=='kdoplagnt'?'অ্যাডমিন':'মুছতে চাপুন',async()=>{if(u!='kdoplagnt'&&confirm(u+' মুছবেন?')){await call('delUser',{name:u});await users()}}));
+}
+async function create(){
+  const owners=await call('users');
+  page('নতুন সার্ভার','ফাইল নামবে মালিকের ফোনে',home);
+  const name=field('সার্ভারের নাম'),sw=pick(['paper','purpur','folia','vanilla','fabric','velocity']),ver=el('select'),owner=pick(owners),ram=pick([768,1024,1536,2048,3072,4096]);
+  const fill=run(async()=>{const k=sw.value;ver.replaceChildren(new Option('লোড হচ্ছে…',''));const v=await call('versions',{software:k});if(sw.value==k)ver.replaceChildren(...v.map(x=>new Option(x)))});
+  sw.onchange=fill;ram.value=1024;
+  add(name,head('সফটওয়্যার'),sw,head('ভার্সন'),ver,head('কার ফোনে'),owner,head('RAM (MB)'),ram,
+    btn('বানান',async()=>{await call('create',{name:name.value,software:sw.value,version:ver.value,owner:owner.value,ram:ram.value});await home()},'main'));
+  fill();
+}
+async function server(me,id){
+  const find=async()=>(await call('servers')).find(s=>s.id==id);
+  const s=await find();if(!s)return home();
+  page(s.name,`${s.software} ${s.version} · মালিক ${s.owner||'নেই'}`,home);
+  const now=el('div'),info=el('div',{className:'m'}),log=el('pre'),cmd=field('কমান্ড লিখে Enter'),agree=el('input',{type:'checkbox'});
+  const send=async(type,text)=>{await call('command',{id,type,text,eula:agree.checked||undefined});say('পাঠানো হয়েছে। কয়েক সেকেন্ড লাগবে।')};
+  add(now,info);
+  if(!s.eula&&s.owner==me.name&&s.software!='velocity')add(el('p',{},agree,'আমি ',el('a',{href:'https://aka.ms/MinecraftEULA',target:'_blank',textContent:'Minecraft EULA'}),' মানছি'));
+  add(btn('Start',()=>send('start')),btn('Stop',()=>send('stop')),btn('Restart',()=>send('restart')),log,cmd);
+  cmd.onkeydown=e=>{if(e.key=='Enter')run(async()=>{await send('console',cmd.value);cmd.value=''})()};
+  if(s.software!='vanilla'){
+    const q=field('প্লাগইন / মডের Modrinth নাম (যেমন essentialsx)');
+    add(head('প্লাগইন ইনস্টল'),q,btn('ইনস্টল',()=>send('install',q.value)));
+    if(s.software=='paper'||s.software=='purpur')add(btn('playit plugin বসান',()=>send('playit')));
+  }
+  if(me.admin){const o=pick(await call('users'));o.value=s.owner;
+    add(head('মালিক বদলান'),o,btn('বদলান',async()=>{await call('assign',{id,owner:o.value});await server(me,id)}),
+      btn('সার্ভার মুছুন',async()=>{if(confirm('তালিকা থেকে মুছবেন?')){await call('delete',{id});await home()}},'d'))}
+  const mine=view;
+  const poll=run(async()=>{const x=await find();if(!x||mine!=view)return;now.textContent=state(x);info.textContent=usage(x);const text=(x.status?.lines||[]).join('\n');if(log.textContent!=text){log.textContent=text;log.scrollTop=log.scrollHeight}});
+  timer=setInterval(poll,8000);poll();
+}
+run(async()=>{if(!store.get())return auth();await home()})();
+</script></body></html>

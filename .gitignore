@@ -4,3 +4,5 @@ local.properties
 
 panel/data/
 __pycache__/
+__pycache__/
+app/src/main/assets/

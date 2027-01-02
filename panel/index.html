@@ -63,7 +63,15 @@ async function home(){
   page('KD Host',me.name+(me.admin?' (admin)':''));
   for(const s of list)add(row(s.name,`${s.software} ${s.version} · ${s.running?'চালু':'বন্ধ'}${me.admin?' · '+s.owner:''}`,()=>server(s)));
   if(!list.length)add(el('p',{className:'m',textContent:'এখনো কোনো সার্ভার নেই।'}));
+  if(me.name=='phone')add(row('অনলাইন অ্যাকাউন্ট','অ্যাডমিনের দেওয়া সার্ভার নামান',online));
   add(btn('+ নতুন সার্ভার',create,'main'),btn('লগআউট',async()=>{await call('logout',null,{});await auth()}));
+}
+async function online(){
+  const st=await call('online');
+  page('অনলাইন অ্যাকাউন্ট',st.name?`${st.name} · ${st.message}`:'অ্যাডমিন যে নাম দিয়েছেন সেটা দিন',home);
+  const u=field('ওয়েবসাইটের ঠিকানা (https://…)'),n=field('ইউজার নাম'),p=field('পাসওয়ার্ড','password');u.value=st.url||'';
+  add(u,n,p,btn('যুক্ত করুন',async()=>{await call('online',null,{url:u.value,name:n.value,password:p.value});say('যুক্ত হয়েছে');await online()},'main'));
+  if(st.name)add(btn('বিচ্ছিন্ন করুন',async()=>{await call('online',null,{url:''});await online()},'d'));
 }
 async function create(){
   page('নতুন সার্ভার','',home);
