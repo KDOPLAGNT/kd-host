@@ -31,7 +31,8 @@ const call = async (action, body, token) => {
 const check = (label, ok) => { console.log((ok ? 'PASS ' : 'FAIL ') + label); if (!ok) process.exitCode = 1; };
 const admin = (await call('setup', { password: 'password1', code: 'code' }))[1].token;
 check('second admin refused', (await call('setup', { password: 'password1', code: 'code' }))[0] === 400);
-await call('addUser', { name: 'friend', password: 'password1' }, admin);
+await call('addUser', { name: 'friend', display: 'Best FRIEND', password: 'password1' }, admin);
+check('display name keeps case', (await call('users', {}, admin))[1].some(u => u.name === 'friend' && u.display === 'Best FRIEND'));
 await call('addUser', { name: 'other', password: 'password1' }, admin);
 const friend = (await call('login', { name: 'friend', password: 'password1' }))[1].token;
 const other = (await call('login', { name: 'other', password: 'password1' }))[1].token;

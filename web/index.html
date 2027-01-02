@@ -51,6 +51,7 @@ const btn=(label,f,cls)=>el('button',{className:'a '+(cls||''),textContent:label
 const row=(title,sub,f)=>el('button',{className:'row',onclick:run(f)},el('div',{textContent:title}),el('div',{className:'m',textContent:sub||''}));
 const field=(ph,type)=>el('input',{placeholder:ph,type:type||'text'});
 const pick=values=>{const s=el('select');for(const v of values)s.add(new Option(v));return s};
+const people=list=>{const s=el('select');for(const u of list)s.add(new Option(u.display+' (@'+u.name+')',u.name));return s};
 const head=t=>el('h2',{textContent:t});
 function page(title,sub,back){view++;clearInterval(timer);app.replaceChildren();if(back)add(btn('← ফিরে যান',back));add(el('h1',{textContent:title}),el('div',{className:'m',textContent:sub||''}))}
 function state(s){const t=s.status;if(!t)return'ফোন অফলাইন';return t.note||(t.running?'চালু':'বন্ধ')}
@@ -59,30 +60,32 @@ function usage(s){const t=s.status;return t?`RAM ${s.ram} MB · CPU ${t.cpu} ক
 async function auth(){
   page('KD Host','আপনার Minecraft সার্ভার');
   const {first}=await call('first');
-  const n=field('ইউজার নাম'),p=field('পাসওয়ার্ড','password'),c=field('Setup code');
+  const n=field('ইউজার নাম'),p=field('পাসওয়ার্ড','password'),c=field('Setup code'),d=field('ডিসপ্লে নেম (যেমন KD OP)');
   add(n,p,btn('লগইন',async()=>{store.set((await call('login',{name:n.value,password:p.value})).token);await home()},'main'));
-  if(first)add(head('প্রথমবার: অ্যাডমিন (kdoplagnt) তৈরি'),el('p',{className:'m',textContent:'উপরে পাসওয়ার্ড আর নিচে setup code দিন।'}),c,
-    btn('অ্যাডমিন তৈরি',async()=>{store.set((await call('setup',{password:p.value,code:c.value})).token);await home()}));
+  if(first)add(head('প্রথমবার: অ্যাডমিন (kdoplagnt) তৈরি'),el('p',{className:'m',textContent:'উপরে পাসওয়ার্ড, নিচে ডিসপ্লে নেম আর setup code দিন।'}),d,c,
+    btn('অ্যাডমিন তৈরি',async()=>{store.set((await call('setup',{password:p.value,code:c.value,display:d.value})).token);await home()}));
 }
 async function home(){
   const me=await call('me'),list=await call('servers');
-  page('KD Host',me.name+(me.admin?' · অ্যাডমিন':''));
+  page(me.display,'@'+me.name+(me.admin?' · অ্যাডমিন':''));
   for(const s of list)add(row(s.name,`${s.software} ${s.version} · ${state(s)}${me.admin?' · '+s.owner:''}`,()=>server(me,s.id)));
   if(!list.length)add(el('p',{className:'m',textContent:'এখনো কোনো সার্ভার নেই।'}));
   if(me.admin)add(btn('+ নতুন সার্ভার',()=>create(),'main'),btn('ইউজার',()=>users()));
+  add(btn('ডিসপ্লে নেম বদলান',async()=>{const v=prompt('নতুন ডিসপ্লে নেম',me.display);if(v){await call('rename',{display:v});await home()}}));
   add(btn('লগআউট',async()=>{store.set('');await auth()},'d'));
 }
 async function users(){
   const list=await call('users');
   page('ইউজার','যাদের সার্ভার দেবেন',home);
-  const n=field('নতুন ইউজার নাম'),p=field('পাসওয়ার্ড (কমপক্ষে ৮)');
-  add(n,p,btn('ইউজার বানান',async()=>{await call('addUser',{name:n.value,password:p.value});say('তৈরি হয়েছে');await users()},'main'));
-  for(const u of list)add(row(u,u=='kdoplagnt'?'অ্যাডমিন':'মুছতে চাপুন',async()=>{if(u!='kdoplagnt'&&confirm(u+' মুছবেন?')){await call('delUser',{name:u});await users()}}));
+  const n=field('ইউজার নেম (ছোট হাতের: a-z, 0-9, _)'),d=field('ডিসপ্লে নেম (যেমন খুশি)'),p=field('পাসওয়ার্ড (কমপক্ষে ৮)');
+  n.oninput=()=>n.value=n.value.toLowerCase();
+  add(n,d,p,btn('ইউজার বানান',async()=>{await call('addUser',{name:n.value,display:d.value,password:p.value});say('তৈরি হয়েছে');await users()},'main'));
+  for(const u of list)add(row(u.display,'@'+u.name+(u.name=='kdoplagnt'?' · অ্যাডমিন':' · মুছতে চাপুন'),async()=>{if(u.name!='kdoplagnt'&&confirm(u.name+' মুছবেন?')){await call('delUser',{name:u.name});await users()}}));
 }
 async function create(){
   const owners=await call('users');
   page('নতুন সার্ভার','ফাইল নামবে মালিকের ফোনে',home);
-  const name=field('সার্ভারের নাম'),sw=pick(['paper','purpur','folia','vanilla','fabric','velocity']),ver=el('select'),owner=pick(owners),ram=pick([768,1024,1536,2048,3072,4096]);
+  const name=field('সার্ভারের নাম'),sw=pick(['paper','purpur','folia','vanilla','fabric','velocity']),ver=el('select'),owner=people(owners),ram=pick([768,1024,1536,2048,3072,4096]);
   const fill=run(async()=>{const k=sw.value;ver.replaceChildren(new Option('লোড হচ্ছে…',''));const v=await call('versions',{software:k});if(sw.value==k)ver.replaceChildren(...v.map(x=>new Option(x)))});
   sw.onchange=fill;ram.value=1024;
   add(name,head('সফটওয়্যার'),sw,head('ভার্সন'),ver,head('কার ফোনে'),owner,head('RAM (MB)'),ram,
@@ -104,7 +107,7 @@ async function server(me,id){
     add(head('প্লাগইন ইনস্টল'),q,btn('ইনস্টল',()=>send('install',q.value)));
     if(s.software=='paper'||s.software=='purpur')add(btn('playit plugin বসান',()=>send('playit')));
   }
-  if(me.admin){const o=pick(await call('users'));o.value=s.owner;
+  if(me.admin){const o=people(await call('users'));o.value=s.owner;
     add(head('মালিক বদলান'),o,btn('বদলান',async()=>{await call('assign',{id,owner:o.value});await server(me,id)}),
       btn('সার্ভার মুছুন',async()=>{if(confirm('তালিকা থেকে মুছবেন?')){await call('delete',{id});await home()}},'d'))}
   const mine=view;

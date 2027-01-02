@@ -45,11 +45,11 @@ async function whoIs(header) {
   if (!user || user.salt !== salt || expires < Date.now()) throw new Bad('আবার লগইন করুন', 401);
   return user;
 }
-async function makeUser(name, password, admin) {
+async function makeUser(name, password, admin, display) {
   if (!/^[a-z0-9_]{3,20}$/.test(name) || password.length < 8 || password.length > 128)
     throw new Bad('নাম ৩–২০ অক্ষর (a-z, 0-9, _), পাসওয়ার্ড কমপক্ষে ৮ অক্ষর');
   const salt = crypto.randomBytes(16).toString('hex');
-  const user = { name, salt, hash: hash(password, salt), admin };
+  const user = { name, display: String(display || '').trim().slice(0, 32) || name, salt, hash: hash(password, salt), admin };
   if (!await redis('HSETNX', 'kd:users', name, JSON.stringify(user))) throw new Bad('এই নাম আগে থেকেই আছে');
   return user;
 }
@@ -70,7 +70,7 @@ export async function handle(action, body, authorization) {
   if (action === 'setup') {
     const code = process.env.ADMIN_SETUP_CODE || '';
     if (!code || !same(String(body.code || ''), code)) throw new Bad('Setup code ভুল', 403);
-    return { token: makeToken(await makeUser(ADMIN, String(body.password || ''), true)) };
+    return { token: makeToken(await makeUser(ADMIN, String(body.password || ''), true, body.display)) };
   }
   if (action === 'login') {
     const name = String(body.name || '').trim().toLowerCase(), password = String(body.password || '').slice(0, 129);
@@ -92,15 +92,15 @@ export async function handle(action, body, authorization) {
     return s;
   };
 
-  if (action === 'me') return { name: user.name, admin: user.admin };
+  if (action === 'me') return { name: user.name, display: user.display || user.name, admin: user.admin };
   if (action === 'versions') {
     if (!SOFTWARE.includes(body.software)) throw new Bad('অজানা সফটওয়্যার');
     return versions(body.software);
   }
-  if (action === 'users') { admin(); return (await all('kd:users')).map(u => u.name).sort(); }
+  if (action === 'users') { admin(); return (await all('kd:users')).map(u => ({ name: u.name, display: u.display || u.name })).sort((a, b) => a.name.localeCompare(b.name)); }
   if (action === 'addUser') {
     admin();
-    await makeUser(String(body.name || '').trim().toLowerCase(), String(body.password || ''), false);
+    await makeUser(String(body.name || '').trim().toLowerCase(), String(body.password || ''), false, body.display);
     return {};
   }
   if (action === 'delUser') {
@@ -108,6 +108,12 @@ export async function handle(action, body, authorization) {
     if (body.name === ADMIN) throw new Bad('অ্যাডমিন মোছা যায় না');
     await redis('HDEL', 'kd:users', String(body.name));
     for (const s of await all('kd:servers')) if (s.owner === body.name) await put('kd:servers', s.id, { ...s, owner: '' });
+    return {};
+  }
+  if (action === 'rename') {
+    const display = String(body.display || '').trim().slice(0, 32);
+    if (!display) throw new Bad('ডিসপ্লে নেম দিন');
+    await put('kd:users', user.name, { ...user, display });
     return {};
   }
   if (action === 'create') {
