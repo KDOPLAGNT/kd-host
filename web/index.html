@@ -59,7 +59,9 @@ function usage(s){const t=s.status;return t?`RAM ${s.ram} MB · CPU ${t.cpu} ক
 
 async function auth(){
   page('KD Host','আপনার Minecraft সার্ভার');
-  const {first}=await call('first');
+  let first;
+  try{({first}=await call('first'))}catch(e){
+    add(el('p',{textContent:'সমস্যা: '+e.message}),btn('আবার চেষ্টা করুন',auth,'main'));return}
   const n=field('ইউজার নাম'),p=field('পাসওয়ার্ড','password'),c=field('Setup code'),d=field('ডিসপ্লে নেম (যেমন KD OP)');
   add(n,p,btn('লগইন',async()=>{store.set((await call('login',{name:n.value,password:p.value})).token);await home()},'main'));
   if(first)add(head('প্রথমবার: অ্যাডমিন (kdoplagnt) তৈরি'),el('p',{className:'m',textContent:'উপরে পাসওয়ার্ড, নিচে ডিসপ্লে নেম আর setup code দিন।'}),d,c,
