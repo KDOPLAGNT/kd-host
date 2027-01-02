@@ -13,7 +13,7 @@ public class HostService extends Service {
     static volatile String status = "প্রস্তুত হচ্ছে…";
     static volatile boolean ready;
 
-    private Process panel;
+    private java.lang.Process panel;
     private PowerManager.WakeLock wake;
 
     @Override public IBinder onBind(Intent i) { return null; }
